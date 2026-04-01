@@ -13,6 +13,7 @@ import {
 import type { OutreachStatus } from "@/lib/types";
 import { STATUS_LABELS, STATUS_ORDER } from "@/lib/types";
 import { AddContactForm } from "@/components/AddContactForm";
+import { ContactsImportExportButtons } from "@/components/contacts/ContactsImportExportButtons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -106,6 +107,7 @@ export function ContactsToolbar({
           <kbd className="pointer-events-none hidden h-7 select-none items-center gap-1 rounded-md border border-border/80 bg-muted/50 px-2 font-mono text-[11px] font-medium text-muted-foreground sm:inline-flex">
             <span className="text-xs">⌘</span>K
           </kbd>
+          <ContactsImportExportButtons />
           <AddContactForm
             trigger={
               <Button type="button" size="sm" className="h-9 rounded-lg px-4 font-medium">

@@ -7,7 +7,6 @@ import { useOutreach } from "@/context/outreach-context";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DashboardOutreachMetrics } from "@/components/dashboard/DashboardOutreachMetrics";
-import { SyncContactsCard } from "@/components/dashboard/SyncContactsCard";
 import { WeeklyGoalsPanel } from "@/components/dashboard/WeeklyGoalsPanel";
 
 export default function DashboardPage() {
@@ -51,8 +50,6 @@ export default function DashboardPage() {
             </Link>
           </div>
         </div>
-
-        <SyncContactsCard />
 
         <section
           aria-label="Dashboard goals and pipeline"
