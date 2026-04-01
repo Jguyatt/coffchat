@@ -116,15 +116,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Moon className="absolute size-4 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
             </Button>
           </div>
-          <Link
-            href="/"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "sm" }),
-              "h-8 justify-start px-2 text-muted-foreground hover:text-foreground"
-            )}
-          >
-            Landing
-          </Link>
         </div>
       </aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">

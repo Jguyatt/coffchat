@@ -51,22 +51,31 @@ function mapRow(row: Record<string, unknown>): ParsedContactFields {
   return fields;
 }
 
-export function parseContactsCsv(
+function rowsFromPapaResults(
+  results: Papa.ParseResult<Record<string, unknown>>
+): ParsedContactFields[] {
+  return (results.data as Record<string, unknown>[])
+    .filter((r) => Object.values(r).some((v) => String(v ?? "").trim()))
+    .map(mapRow);
+}
+
+/** Parse CSV/TSV from a string (comma or tab delimiter). */
+export function parseContactsFromDelimitedText(
+  text: string,
+  delimiter: string
+): { rows: ParsedContactFields[]; errors: string[] } {
+  const results = Papa.parse<Record<string, unknown>>(text, {
+    header: true,
+    skipEmptyLines: true,
+    delimiter,
+  });
+  const errors = results.errors?.map((e) => e.message ?? "Parse error") ?? [];
+  return { rows: rowsFromPapaResults(results), errors };
+}
+
+export async function parseContactsCsv(
   file: File
 ): Promise<{ rows: ParsedContactFields[]; errors: string[] }> {
-  return new Promise((resolve, reject) => {
-    Papa.parse<Record<string, unknown>>(file, {
-      header: true,
-      skipEmptyLines: true,
-      complete: (results) => {
-        const errors =
-          results.errors?.map((e) => e.message ?? "Parse error") ?? [];
-        const rows = (results.data as Record<string, unknown>[])
-          .filter((r) => Object.values(r).some((v) => String(v ?? "").trim()))
-          .map(mapRow);
-        resolve({ rows, errors });
-      },
-      error: (err: Error) => reject(err),
-    });
-  });
+  const text = await file.text();
+  return parseContactsFromDelimitedText(text, ",");
 }
