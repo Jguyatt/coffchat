@@ -28,10 +28,15 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+const CLOUD_PUSH_DEBOUNCE_MS = 1100;
+
 export function useOutreachInternal() {
   const { isLoaded: clerkLoaded, isSignedIn, userId } = useAuth();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  /** After first GET /api/sync-contacts finishes — blocks auto-push from overwriting cloud before merge. */
+  const [cloudPullDone, setCloudPullDone] = useState(false);
+  const [lastCloudPushAt, setLastCloudPushAt] = useState<number | null>(null);
 
   useEffect(() => {
     startTransition(() => {
@@ -40,9 +45,13 @@ export function useOutreachInternal() {
     });
   }, []);
 
-  /** Load contacts from Supabase when signed in (production has empty localStorage). */
+  /** Pull from Supabase when signed in, then merge with local by updatedAt. */
   useEffect(() => {
-    if (!hydrated || !clerkLoaded || !isSignedIn || !userId) return;
+    if (!hydrated || !clerkLoaded) return;
+    if (!isSignedIn || !userId) {
+      setCloudPullDone(false);
+      return;
+    }
 
     let cancelled = false;
 
@@ -66,6 +75,8 @@ export function useOutreachInternal() {
         });
       } catch {
         /* offline or misconfigured Supabase */
+      } finally {
+        if (!cancelled) setCloudPullDone(true);
       }
     })();
 
@@ -73,6 +84,31 @@ export function useOutreachInternal() {
       cancelled = true;
     };
   }, [hydrated, clerkLoaded, isSignedIn, userId]);
+
+  /** Debounced push to Supabase whenever contacts change (signed-in users only). */
+  useEffect(() => {
+    if (!hydrated || !cloudPullDone || !clerkLoaded || !isSignedIn || !userId) {
+      return;
+    }
+
+    const id = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await fetch("/api/sync-contacts", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contacts }),
+          });
+          if (res.ok) setLastCloudPushAt(Date.now());
+        } catch {
+          /* offline */
+        }
+      })();
+    }, CLOUD_PUSH_DEBOUNCE_MS);
+
+    return () => clearTimeout(id);
+  }, [contacts, hydrated, cloudPullDone, clerkLoaded, isSignedIn, userId]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -425,6 +461,7 @@ export function useOutreachInternal() {
   return {
     contacts,
     hydrated,
+    lastCloudPushAt,
     addContact,
     importContactsBackup,
     importRows,

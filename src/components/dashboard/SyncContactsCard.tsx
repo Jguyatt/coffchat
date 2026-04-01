@@ -17,7 +17,7 @@ import {
   parseContactsFromDelimitedText,
   type ParsedContactFields,
 } from "@/lib/csv";
-import { CloudUpload, Download, Upload } from "lucide-react";
+import { Download, Upload } from "lucide-react";
 
 function fileExt(name: string): string {
   const i = name.lastIndexOf(".");
@@ -35,12 +35,16 @@ function delimitedLooksUsable(rows: ParsedContactFields[]): boolean {
 }
 
 export function SyncContactsCard() {
-  const { contacts, hydrated, importContactsBackup, importRows } = useOutreach();
+  const {
+    contacts,
+    hydrated,
+    importContactsBackup,
+    importRows,
+    lastCloudPushAt,
+  } = useOutreach();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { user, isSignedIn, isLoaded } = useUser();
-  const [status, setStatus] = useState<"idle" | "loading" | "ok" | "err">(
-    "idle"
-  );
+  const [status, setStatus] = useState<"idle" | "ok" | "err">("idle");
   const [message, setMessage] = useState("");
   const [cloudCount, setCloudCount] = useState<number | null>(null);
   const [cloudUpdated, setCloudUpdated] = useState<string | null>(null);
@@ -70,6 +74,10 @@ export function SyncContactsCard() {
     if (isLoaded && isSignedIn) void refreshCloud();
   }, [isLoaded, isSignedIn, refreshCloud]);
 
+  useEffect(() => {
+    if (lastCloudPushAt != null) void refreshCloud();
+  }, [lastCloudPushAt, refreshCloud]);
+
   const importFromFile = useCallback(
     async (file: File) => {
       setMessage("");
@@ -81,7 +89,7 @@ export function SyncContactsCard() {
         const finishJson = (count: number) => {
           setStatus("ok");
           setMessage(
-            `Imported ${count} contact(s) from JSON. Click “Upload contacts” to save them to Supabase.`
+            `Added ${count} contact(s) from JSON. They’ll save to the cloud automatically in a few seconds.`
           );
         };
 
@@ -98,7 +106,7 @@ export function SyncContactsCard() {
           }
           setStatus("ok");
           setMessage(
-            `Imported ${ids.length} contact(s) from spreadsheet${warn}. Click “Upload contacts” to save to Supabase.`
+            `Added ${ids.length} contact(s) from spreadsheet${warn}. They’ll sync to the cloud automatically.`
           );
         };
 
@@ -201,28 +209,6 @@ export function SyncContactsCard() {
     setMessage(`Downloaded ${contacts.length} contacts as JSON.`);
   }
 
-  async function sync() {
-    setStatus("loading");
-    setMessage("");
-    try {
-      const res = await fetch("/api/sync-contacts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contacts }),
-      });
-      const data = (await res.json()) as { error?: string; count?: number };
-      if (!res.ok) {
-        throw new Error(data.error || "Sync failed");
-      }
-      setStatus("ok");
-      setMessage(`Uploaded ${data.count ?? contacts.length} contacts to Supabase.`);
-      void refreshCloud();
-    } catch (e) {
-      setStatus("err");
-      setMessage(e instanceof Error ? e.message : "Sync failed");
-    }
-  }
-
   if (!isLoaded || !hydrated) {
     return null;
   }
@@ -233,17 +219,17 @@ export function SyncContactsCard() {
 
   return (
     <section
-      aria-label="Cloud contact backup"
+      aria-label="Cloud sync and import"
       className="overflow-hidden rounded-2xl border border-border/50 bg-[color-mix(in_srgb,var(--background)_88%,_white_12%)] p-5 ring-1 ring-black/[0.04] sm:p-6"
     >
       <div className="space-y-1">
         <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
-          Cloud backup (Supabase)
+          Cloud sync (Supabase)
         </h2>
         <p className="max-w-xl text-[13px] leading-relaxed text-muted-foreground">
-          Drop a <strong className="font-medium text-foreground">JSON</strong> backup or a{" "}
-          <strong className="font-medium text-foreground">CSV / TSV</strong> export below, then use{" "}
-          <strong className="font-medium text-foreground">Upload contacts</strong> to save to the cloud.
+          While you&apos;re signed in, your pipeline is saved to this browser{" "}
+          <strong className="font-medium text-foreground">and</strong> pushed to Supabase
+          automatically after you edit (no extra button).
         </p>
         {isSignedIn && email ? (
           <p className="text-[12px] text-muted-foreground">
@@ -265,46 +251,57 @@ export function SyncContactsCard() {
           </p>
         ) : (
           <p className="text-[12px] text-amber-700 dark:text-amber-400">
-            Sign in (sidebar) before uploading.
+            Sign in (sidebar) to sync contacts to the cloud.
           </p>
         )}
       </div>
 
-      <button
-        type="button"
-        className={cn(
-          "mt-4 flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-10 text-center transition-colors",
-          dragActive
-            ? "border-primary bg-primary/5"
-            : "border-border/70 bg-muted/20 hover:border-border hover:bg-muted/30"
-        )}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
-        onClick={() => fileInputRef.current?.click()}
-      >
-        <Upload
+      <div className="mt-6 border-t border-border/40 pt-5">
+        <h3 className="text-[13px] font-semibold text-foreground">
+          Import from elsewhere
+        </h3>
+        <p className="mt-1 max-w-xl text-[12px] leading-relaxed text-muted-foreground">
+          Use this when you have contacts in a spreadsheet or export from another tool (not
+          for the contacts already in this app—those sync automatically).
+        </p>
+
+        <button
+          type="button"
           className={cn(
-            "size-9",
-            dragActive ? "text-primary" : "text-muted-foreground"
+            "mt-3 flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors",
+            dragActive
+              ? "border-primary bg-primary/5"
+              : "border-border/70 bg-muted/20 hover:border-border hover:bg-muted/30"
           )}
-          aria-hidden
-        />
-        <span className="text-[13px] font-medium text-foreground">
-          Drop JSON, CSV, or TSV here
-        </span>
-        <span className="max-w-sm text-[12px] text-muted-foreground">
-          Or click to choose a file — full app backups (JSON) or spreadsheet exports with School + name/email columns.
-        </span>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/tab-separated-values"
-          className="sr-only"
-          aria-label="Import contacts from file"
-          onChange={onInputChange}
-        />
-      </button>
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <Upload
+            className={cn(
+              "size-8",
+              dragActive ? "text-primary" : "text-muted-foreground"
+            )}
+            aria-hidden
+          />
+          <span className="text-[13px] font-medium text-foreground">
+            Drop CSV or JSON here
+          </span>
+          <span className="max-w-sm text-[12px] text-muted-foreground">
+            LinkedIn or spreadsheet exports — needs School plus name or email columns (same as
+            CSV import).
+          </span>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/tab-separated-values"
+            className="sr-only"
+            aria-label="Import contacts from file"
+            onChange={onInputChange}
+          />
+        </button>
+      </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
@@ -316,18 +313,7 @@ export function SyncContactsCard() {
           onClick={() => exportBackup()}
         >
           <Download className="size-4" />
-          Export backup
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="default"
-          className="gap-2"
-          disabled={!isSignedIn || status === "loading"}
-          onClick={() => void sync()}
-        >
-          <CloudUpload className="size-4" />
-          {status === "loading" ? "Uploading…" : "Upload contacts"}
+          Export JSON backup
         </Button>
       </div>
 
