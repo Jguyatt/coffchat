@@ -39,7 +39,7 @@ function LandingGetStarted() {
   if (isSignedIn) {
     return (
       <Link
-        href="/"
+        href="/dashboard"
         className={cn(
           btnBase,
           buttonVariants({ size: "lg" }),
@@ -52,7 +52,7 @@ function LandingGetStarted() {
   }
 
   return (
-    <SignUpButton mode="modal" forceRedirectUrl="/">
+    <SignUpButton mode="modal" forceRedirectUrl="/dashboard">
       <button
         type="button"
         className={cn(
@@ -87,7 +87,7 @@ function LandingEnterApp() {
   if (isSignedIn) {
     return (
       <Link
-        href="/"
+        href="/dashboard"
         className={cn(
           linkTransition,
           "group absolute right-6 top-7 z-20 inline-flex items-center gap-1 text-[13px] font-medium tracking-wide text-white/55 hover:text-white sm:right-10 sm:top-9"
@@ -100,7 +100,7 @@ function LandingEnterApp() {
   }
 
   return (
-    <SignInButton mode="modal" forceRedirectUrl="/">
+    <SignInButton mode="modal" forceRedirectUrl="/dashboard">
       <button
         type="button"
         className={cn(

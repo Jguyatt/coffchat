@@ -19,7 +19,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const nav = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/contacts", label: "Contacts", icon: Users },
   { href: "/trajectory", label: "Trajectory", icon: TrendingUp },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
@@ -45,10 +45,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <nav className="ml-auto flex gap-1 md:ml-0 md:mt-1 md:flex-1 md:flex-col md:gap-0.5">
             {nav.map(({ href, label, icon: Icon }) => {
-              const primary = href === "/" || href === "/contacts";
+              const primary = href === "/dashboard" || href === "/contacts";
               const active =
-                href === "/"
-                  ? pathname === "/"
+                href === "/dashboard"
+                  ? pathname === "/dashboard"
                   : href === "/trajectory"
                     ? pathname === "/trajectory"
                     : href === "/calendar"
@@ -88,7 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }}
               />
             ) : isLoaded ? (
-              <SignInButton mode="modal" forceRedirectUrl="/">
+              <SignInButton mode="modal" forceRedirectUrl="/dashboard">
                 <button
                   type="button"
                   className={cn(
@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Button>
           </div>
           <Link
-            href="/landing"
+            href="/"
             className={cn(
               buttonVariants({ variant: "ghost", size: "sm" }),
               "h-8 justify-start px-2 text-muted-foreground hover:text-foreground"

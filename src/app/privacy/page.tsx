@@ -12,7 +12,7 @@ export default function PrivacyPolicyPage() {
       <div className="mx-auto max-w-2xl">
         <p className="mb-8 text-sm text-muted-foreground">
           <Link
-            href="/landing"
+            href="/"
             className="text-foreground underline-offset-4 hover:underline"
           >
             ← Back to landing

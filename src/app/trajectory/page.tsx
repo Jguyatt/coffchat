@@ -92,7 +92,7 @@ export default function TrajectoryPage() {
             Simple benchmarks for <span className="text-foreground/90">summer 2027</span>.
             Use this page to see if your chat count and email pace are on track.{" "}
             <Link
-              href="/"
+              href="/dashboard"
               className="font-medium text-foreground underline-offset-4 hover:underline"
             >
               Dashboard

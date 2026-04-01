@@ -85,7 +85,7 @@ export function ContactsToolbar({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
           <nav aria-label="Breadcrumb" className="text-[13px] text-muted-foreground">
-            <Link href="/" className="transition-colors hover:text-foreground">
+            <Link href="/dashboard" className="transition-colors hover:text-foreground">
               Outreach
             </Link>
             <span className="mx-1.5 text-border">/</span>
