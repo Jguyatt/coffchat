@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@clerk/nextjs";
 import {
   useCallback,
   useEffect,
@@ -13,6 +14,7 @@ import type {
   OutreachStatus,
   ResponseLogType,
 } from "@/lib/types";
+import { mergeContactsByUpdatedAt } from "@/lib/contact-merge";
 import { loadContacts, saveContacts } from "@/lib/storage";
 import type { ParsedContactFields } from "@/lib/csv";
 import { recomputeFollowUpDueDate } from "@/lib/outreach-helpers";
@@ -27,6 +29,7 @@ function nowIso() {
 }
 
 export function useOutreachInternal() {
+  const { isLoaded: clerkLoaded, isSignedIn, userId } = useAuth();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
@@ -36,6 +39,40 @@ export function useOutreachInternal() {
       setHydrated(true);
     });
   }, []);
+
+  /** Load contacts from Supabase when signed in (production has empty localStorage). */
+  useEffect(() => {
+    if (!hydrated || !clerkLoaded || !isSignedIn || !userId) return;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await fetch("/api/sync-contacts", {
+          credentials: "same-origin",
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          configured?: boolean;
+          contacts?: Contact[];
+        };
+        if (data.configured === false) return;
+        const cloud = Array.isArray(data.contacts) ? data.contacts : [];
+        if (cloud.length === 0) return;
+
+        setContacts((prev) => {
+          if (prev.length === 0) return cloud;
+          return mergeContactsByUpdatedAt(prev, cloud);
+        });
+      } catch {
+        /* offline or misconfigured Supabase */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, clerkLoaded, isSignedIn, userId]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -76,6 +113,11 @@ export function useOutreachInternal() {
     },
     []
   );
+
+  /** Merge a backup (e.g. from another browser) into this session; newer `updatedAt` wins per id. */
+  const importContactsBackup = useCallback((incoming: Contact[]) => {
+    setContacts((prev) => mergeContactsByUpdatedAt(prev, incoming));
+  }, []);
 
   const importRows = useCallback((rows: ParsedContactFields[]) => {
     const ids: string[] = [];
@@ -384,6 +426,7 @@ export function useOutreachInternal() {
     contacts,
     hydrated,
     addContact,
+    importContactsBackup,
     importRows,
     updateContact,
     deleteContact,
