@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { FirmDetailDialog } from "@/components/firms/FirmDetailDialog";
 import { FirmLogo } from "@/components/firms/FirmLogo";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useChatLog } from "@/context/chat-log-context";
 import { useOutreach } from "@/context/outreach-context";
 import {
@@ -19,9 +20,9 @@ import {
   type FirmCategory,
   type FirmStatRow,
 } from "@/lib/toronto-firms";
-import { loadUserFirms } from "@/lib/user-firms-storage";
+import { addUserFirm, loadUserFirms, saveUserFirms } from "@/lib/user-firms-storage";
 import { cn } from "@/lib/utils";
-import { Search } from "lucide-react";
+import { Plus, Search, Upload } from "lucide-react";
 
 const CATEGORY_LABEL: Record<FirmCategory, string> = {
   major_bank: "Major banks",
@@ -54,8 +55,12 @@ export default function FirmsPage() {
   const { contacts, hydrated: outreachHydrated } = useOutreach();
   const { chats, hydrated: chatsHydrated } = useChatLog();
   const [selectedFirm, setSelectedFirm] = useState<FirmStatRow | null>(null);
-  const [userFirms] = useState(() => loadUserFirms());
+  const [userFirms, setUserFirms] = useState(() => loadUserFirms());
   const [search, setSearch] = useState("");
+  const [newFirm, setNewFirm] = useState("");
+  const [buildMessage, setBuildMessage] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   const { rows, noFirmContactedCount, totalContactedWithFirm } = useMemo(
     () => buildFirmStats(contacts, userFirms),
@@ -108,6 +113,94 @@ export default function FirmsPage() {
     );
   }
 
+  function persistUserFirms(next: string[]) {
+    setUserFirms(next);
+    saveUserFirms(next);
+  }
+
+  function addFirmNames(names: string[]) {
+    let next = userFirms;
+    let added = 0;
+    for (const name of names) {
+      const updated = addUserFirm(name, next);
+      if (updated !== next) {
+        next = updated;
+        added += 1;
+      }
+    }
+    if (next !== userFirms) {
+      persistUserFirms(next);
+    }
+    return added;
+  }
+
+  function addManualFirm() {
+    const name = newFirm.trim();
+    if (!name) return;
+    const next = addUserFirm(name, userFirms);
+    if (next === userFirms) {
+      setBuildMessage("Firm already in list.");
+      return;
+    }
+    persistUserFirms(next);
+    setNewFirm("");
+    setBuildMessage(`Added 1 firm.`);
+  }
+
+  function parseFirmNamesFromText(text: string): string[] {
+    return text
+      .split(/[\n,;]+/g)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  async function handleImportFile(file: File) {
+    try {
+      const text = await file.text();
+      const names = parseFirmNamesFromText(text);
+      if (names.length === 0) {
+        setBuildMessage("No firm names found in file.");
+        return;
+      }
+      const added = addFirmNames(names);
+      setBuildMessage(
+        added > 0 ? `Added ${added} firm${added === 1 ? "" : "s"} from file.` : "No new firms added."
+      );
+    } catch {
+      setBuildMessage("Could not read file.");
+    }
+  }
+
+  async function onImportChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    await handleImportFile(file);
+  }
+
+  function firmNameFromFilename(filename: string): string {
+    const withoutExt = filename.replace(/\.[^/.]+$/, "");
+    return withoutExt
+      .replace(/[_-]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function onDropImages(e: DragEvent<HTMLButtonElement>) {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    const files = Array.from(e.dataTransfer.files ?? []);
+    if (!files.length) return;
+    const names = files.map((f) => firmNameFromFilename(f.name)).filter(Boolean);
+    const added = addFirmNames(names);
+    setBuildMessage(
+      added > 0
+        ? `Added ${added} firm${added === 1 ? "" : "s"} from dropped file names.`
+        : "No new firms added."
+    );
+  }
+
   return (
     <AppShell>
       <div className="mx-auto max-w-[960px] space-y-6">
@@ -129,6 +222,73 @@ export default function FirmsPage() {
             </Link>
           </p>
         </header>
+
+        <section className="rounded-2xl border border-border/50 bg-[color-mix(in_srgb,var(--background)_88%,_white_12%)] p-4 ring-1 ring-black/[0.04] dark:ring-white/[0.06] md:p-5">
+          <h2 className="text-[14px] font-semibold text-foreground">Build your firm list</h2>
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            Add firms manually, import CSV/text, or drop logo/image files (names come from filenames).
+          </p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <Input
+              value={newFirm}
+              onChange={(e) => setNewFirm(e.target.value)}
+              placeholder="Type a firm name…"
+              className="h-9"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addManualFirm();
+                }
+              }}
+            />
+            <Button type="button" className="h-9 gap-1.5" onClick={addManualFirm}>
+              <Plus className="size-3.5" />
+              Add
+            </Button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".csv,.txt,text/csv,text/plain"
+              className="sr-only"
+              onChange={(e) => void onImportChange(e)}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 gap-1.5"
+              onClick={() => importInputRef.current?.click()}
+            >
+              <Upload className="size-3.5" />
+              Import CSV/TXT
+            </Button>
+          </div>
+          <button
+            type="button"
+            className={cn(
+              "mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-[12px] text-muted-foreground transition-colors",
+              dragActive
+                ? "border-primary bg-primary/5 text-foreground"
+                : "border-border/60 bg-muted/20 hover:bg-muted/40"
+            )}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              setDragActive(false);
+            }}
+            onDrop={onDropImages}
+          >
+            Drop images/files here to add firms by filename
+          </button>
+          {buildMessage ? (
+            <p className="mt-2 text-[12px] text-muted-foreground">{buildMessage}</p>
+          ) : null}
+          <p className="mt-2 text-[12px] text-muted-foreground">
+            Saved firms: <span className="tabular-nums text-foreground">{userFirms.length}</span>
+          </p>
+        </section>
 
         {topThreeFirms.length > 0 ? (
           <section className="rounded-2xl border border-border/50 bg-[color-mix(in_srgb,var(--background)_88%,_white_12%)] p-4 ring-1 ring-black/[0.04] dark:ring-white/[0.06] md:p-5">

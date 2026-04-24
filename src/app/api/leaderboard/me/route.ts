@@ -11,6 +11,24 @@ function displayNameFromClerk(user: NonNullable<Awaited<ReturnType<typeof curren
   return name;
 }
 
+function isSupabaseUnavailableError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : "";
+  const details =
+    typeof e === "object" &&
+    e !== null &&
+    "details" in e &&
+    typeof (e as { details?: unknown }).details === "string"
+      ? (e as { details: string }).details
+      : "";
+  return (
+    msg.includes("Missing NEXT_PUBLIC_SUPABASE_URL") ||
+    msg.includes("fetch failed") ||
+    details.includes("ENOTFOUND") ||
+    details.includes("ECONNREFUSED") ||
+    details.includes("ETIMEDOUT")
+  );
+}
+
 /**
  * PUT — register/update current user row with stats (from client) + Clerk profile.
  * Preserves existing `school` unless included in body.
@@ -92,9 +110,9 @@ export async function PUT(req: Request) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Server error";
-    if (msg.includes("Missing NEXT_PUBLIC_SUPABASE_URL")) {
+    if (isSupabaseUnavailableError(e)) {
       return NextResponse.json(
-        { error: "Server not configured for Supabase" },
+        { error: "Supabase is unavailable right now" },
         { status: 503 }
       );
     }
@@ -176,9 +194,9 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: true, school });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Server error";
-    if (msg.includes("Missing NEXT_PUBLIC_SUPABASE_URL")) {
+    if (isSupabaseUnavailableError(e)) {
       return NextResponse.json(
-        { error: "Server not configured for Supabase" },
+        { error: "Supabase is unavailable right now" },
         { status: 503 }
       );
     }

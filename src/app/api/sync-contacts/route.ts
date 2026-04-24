@@ -19,6 +19,24 @@ function validateContacts(raw: unknown): Contact[] | null {
   return out;
 }
 
+function isSupabaseUnavailableError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : "";
+  const details =
+    typeof e === "object" &&
+    e !== null &&
+    "details" in e &&
+    typeof (e as { details?: unknown }).details === "string"
+      ? (e as { details: string }).details
+      : "";
+  return (
+    msg.includes("Missing NEXT_PUBLIC_SUPABASE_URL") ||
+    msg.includes("fetch failed") ||
+    details.includes("ENOTFOUND") ||
+    details.includes("ECONNREFUSED") ||
+    details.includes("ETIMEDOUT")
+  );
+}
+
 /**
  * POST — save this browser's contacts JSON to Supabase for the signed-in Clerk user.
  * Requires SUPABASE_SERVICE_ROLE_KEY on the server.
@@ -86,11 +104,11 @@ export async function POST(req: Request) {
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Server error";
-    if (msg.includes("Missing NEXT_PUBLIC_SUPABASE_URL")) {
+    if (isSupabaseUnavailableError(e)) {
       return NextResponse.json(
         {
           error:
-            "Server is not configured for Supabase (missing env). Add NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
+            "Supabase is unavailable right now. Please try again shortly.",
         },
         { status: 503 }
       );
@@ -136,14 +154,15 @@ export async function GET() {
       contacts: list,
     });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : "Server error";
-    if (msg.includes("Missing NEXT_PUBLIC_SUPABASE_URL")) {
+    if (isSupabaseUnavailableError(e)) {
       return NextResponse.json({
         count: null,
         updatedAt: null,
         configured: false,
+        contacts: [],
       });
     }
+    const msg = e instanceof Error ? e.message : "Server error";
     console.error("[sync-contacts GET]", e);
     return NextResponse.json({ error: msg }, { status: 500 });
   }

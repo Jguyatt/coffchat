@@ -8,7 +8,7 @@ import {
   CalendarDays,
   LayoutDashboard,
   MessageSquare,
-  Trophy,
+  Settings,
   TrendingUp,
   Users,
   Moon,
@@ -24,8 +24,8 @@ const nav = [
   { href: "/trajectory", label: "Trajectory", icon: TrendingUp },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/chats", label: "Chats", icon: MessageSquare },
-  { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { href: "/firms", label: "Firms", icon: Building2 },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -55,11 +55,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       ? pathname === "/calendar"
                       : href === "/chats"
                         ? pathname === "/chats"
-                    : href === "/leaderboard"
-                      ? pathname === "/leaderboard"
-                        : href === "/firms"
+                    : href === "/firms"
                           ? pathname === "/firms"
-                          : pathname.startsWith(href);
+                          : href === "/settings"
+                            ? pathname === "/settings"
+                            : pathname.startsWith(href);
               return (
                 <Link
                   key={href}

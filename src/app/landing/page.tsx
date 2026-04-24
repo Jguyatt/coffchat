@@ -152,15 +152,12 @@ export default function LandingPage() {
           <div className="flex flex-1 flex-col justify-center py-4 sm:py-8">
             <section className="max-w-2xl space-y-6 sm:space-y-8">
               <h1 className="max-w-[20ch] text-[2.75rem] font-bold leading-[0.95] tracking-tight text-white sm:max-w-[22ch] sm:text-6xl lg:text-7xl">
-                Outreach is already hard enough.
+                Send it.
                 <br />
-                <span className="text-white/88">
-                  Don&apos;t run it from memory.
-                </span>
+                <span className="text-white/88">Track it. Chill.</span>
               </h1>
               <p className="max-w-lg text-base leading-relaxed text-zinc-300 sm:text-lg">
-                Book coffee chats. Get ignored. Follow up anyway. Repeat until
-                something breaks your way.
+                Less spreadsheet goblin mode, more actual outreach.
               </p>
               <div className="flex flex-col gap-4 pt-1 sm:flex-row sm:items-center sm:gap-6">
                 <LandingGetStarted />

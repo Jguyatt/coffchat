@@ -44,7 +44,20 @@ export async function GET() {
     return NextResponse.json({ configured: true, rows });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Server error";
-    if (msg.includes("Missing NEXT_PUBLIC_SUPABASE_URL")) {
+    const details =
+      typeof e === "object" &&
+      e !== null &&
+      "details" in e &&
+      typeof (e as { details?: unknown }).details === "string"
+        ? (e as { details: string }).details
+        : "";
+    const supabaseUnreachable =
+      msg.includes("Missing NEXT_PUBLIC_SUPABASE_URL") ||
+      msg.includes("fetch failed") ||
+      details.includes("ENOTFOUND") ||
+      details.includes("ECONNREFUSED") ||
+      details.includes("ETIMEDOUT");
+    if (supabaseUnreachable) {
       return NextResponse.json({ configured: false, rows: [] });
     }
     console.error("[leaderboard GET]", e);
